@@ -114,19 +114,19 @@ jobs:
               raise SystemExit("Could not locate the original CPU-tier detection block")
 
           old = '''            if (!prefs.contains("renderer_idx_v4")) {
-                  val def = 0'''
+                val def = 0'''
           new = '''            if (!prefs.contains("renderer_idx_v4")) {
                   // GLES is the compatibility-first starting point for Mali-G52.
-                  val def = if (isHelioP65) 1 else 0'''
+                val def = if (isHelioP65) 1 else 0'''
           if old not in text:
               raise SystemExit("Could not locate renderer default")
           text = text.replace(old, new, 1)
 
           old = '''                val def = when {
-                      tier <= 1 -> 1 // 0.75x for Potato / Low-End'''
+                    tier <= 1 -> 1 // 0.75x for Potato / Low-End'''
           new = '''                val def = when {
-                      isHelioP65 -> 1 // 0.75x conservative P65/Mali-G52 test profile
-                      tier <= 1 -> 1 // 0.75x for Potato / Low-End'''
+                    isHelioP65 -> 1 // 0.75x conservative P65/Mali-G52 test profile
+                    tier <= 1 -> 1 // 0.75x for Potato / Low-End'''
           if old not in text:
               raise SystemExit("Could not locate resolution defaults")
           text = text.replace(old, new, 1)
