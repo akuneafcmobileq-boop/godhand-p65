@@ -1,26 +1,26 @@
 # God Hand Android - P65 build workspace
 
-This repository is the build workspace for testing the God Hand Android source on the Vivo Y19 (MediaTek Helio P65, Mali-G52 MC2, Android 9).
+This repository contains the build workflow for testing the God Hand Android port on the Vivo Y19 (MediaTek Helio P65, Mali-G52 MC2, Android 9).
 
-## Important status
+## Build source
 
-The Android source archive is currently held separately and has **not yet been imported into this repository**. The GitHub Actions workflow will only build after the actual Gradle project files are added at the repository root (including `gradlew`, `settings.gradle.kts`, `app/`, and `gradle/`).
+The GitHub Actions workflow checks out the public upstream owaissseeee/godhand-android-port repository at tag v2.3.1, then builds its ARM64 Android release APK. The 192 MB P65 source archive stored separately in ChatGPT Library has not been imported into this repository; this workflow does not build that separate archive.
 
-No APK is available until a workflow run completes successfully.
+No APK is available until the workflow completes successfully.
 
 ## Target device
 
 - Vivo Y19, Helio P65 (MT6768)
 - Mali-G52 MC2
 - Android 9
-- ARM64 (`arm64-v8a`)
+- ARM64 (arm64-v8a)
 
-The supplied source project declares minSdk 26 (Android 8.0), so Android 9 is within its declared OS range. Actual compatibility and performance still require device testing.
+The upstream v2.3.1 source declares minSdk 26 (Android 8.0), so Android 9 is within its declared OS range. Actual compatibility and performance still require device testing. The source uses Vulkan; the device's Vulkan driver support must be verified separately.
 
 ## Build
 
-Once the source project is imported, open **Actions → Build Android APK → Run workflow**. The workflow builds the release APK and uploads it as an Actions artifact.
+Open Actions → Build God Hand Android APK. The workflow can also run automatically when its workflow file changes. A successful run uploads the APK as an Actions artifact for 14 days.
 
 ## Copyright
 
-Do not commit a game disc image, ISO, BIOS, or other copyrighted game data. The user must provide their own legally obtained game data where required.
+The project does not include a game disc image, ISO, BIOS, or other copyrighted game data. Use only your own legally obtained game data where required.
