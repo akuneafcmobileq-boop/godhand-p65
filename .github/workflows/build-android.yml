@@ -1,14 +1,7 @@
-name: Build Android APK
+name: Build God Hand Android APK
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'app/**'
-      - 'gradle/**'
-      - '*.gradle.kts'
-      - 'gradlew'
-      - '.github/workflows/build-android.yml'
 
 permissions:
   contents: read
@@ -18,14 +11,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
-      - name: Check out source
+      - name: Check out build workspace
         uses: actions/checkout@v4
 
-      - name: Verify Android project exists
-        run: |
-          test -f ./gradlew
-          test -f ./settings.gradle.kts
-          test -f ./app/build.gradle.kts
+      - name: Check out God Hand v2.3.1 source
+        uses: actions/checkout@v4
+        with:
+          repository: owaissseeee/godhand-android-port
+          ref: v2.3.1
+          path: source
+          fetch-depth: 1
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -44,6 +39,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build release APK
+        working-directory: source
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace :app:assembleRelease
@@ -51,7 +47,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: godhand-p65-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          name: godhand-android-v2.3.1-arm64
+          path: source/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
