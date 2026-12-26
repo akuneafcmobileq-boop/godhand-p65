@@ -119,7 +119,7 @@ jobs:
               raise SystemExit("Could not patch renderer default")
 
           pattern_resolution = r'(val def = when \{\r?\n[ \t]*)tier <= 1 -> 1 // 0.75x for Potato / Low-End'
-          text, n = re.subn(pattern_resolution, r'\1isHelioP65 -> 1 // 0.75x conservative P65/Mali-G52 test profile\n\1tier <= 1 -> 1 // 0.75x for Potato / Low-End', text, count=1)
+          text, n = re.subn(pattern_resolution, lambda m: m.group(1) + 'isHelioP65 -> 1 // 0.75x conservative P65/Mali-G52 test profile\\n' + m.group(1) + 'tier <= 1 -> 1 // 0.75x for Potato / Low-End', text, count=1)
           if n != 1:
               raise SystemExit("Could not patch resolution default")
 
