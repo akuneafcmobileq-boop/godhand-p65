@@ -53,6 +53,21 @@ jobs:
           git -C "$OBOE_DIR" checkout 4468344c8fdfdd7df068d5abefe2d8615fd6b431
           test -f "$OBOE_DIR/CMakeLists.txt"
 
+      - name: Remove unnecessary Foojay toolchain resolver
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("source/settings.gradle.kts")
+          text = path.read_text()
+          block = '''plugins {
+              id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+          }
+          '''
+          if block not in text:
+              raise SystemExit("Expected optional Foojay resolver block was not found")
+          path.write_text(text.replace(block, "", 1))
+          PY
+
       - name: Build release APK
         working-directory: source
         run: |
