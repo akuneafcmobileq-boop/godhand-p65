@@ -113,29 +113,21 @@ jobs:
           if n != 1:
               raise SystemExit("Could not locate the original CPU-tier detection block")
 
-          old = '''            if (!prefs.contains("renderer_idx_v4")) {
-                val def = 0'''
-          new = '''            if (!prefs.contains("renderer_idx_v4")) {
-                  // GLES is the compatibility-first starting point for Mali-G52.
-                val def = if (isHelioP65) 1 else 0'''
-          if old not in text:
-              raise SystemExit("Could not locate renderer default")
-          text = text.replace(old, new, 1)
+          pattern_renderer = r'(if \\(!prefs.contains\\("renderer_idx_v4"\\)\\) \\{\\r?\\n[ \\t]*)val def = 0'
+          text, n = re.subn(pattern_renderer, r'\\1val def = if (isHelioP65) 1 else 0', text, count=1)
+          if n != 1:
+              raise SystemExit("Could not patch renderer default")
 
-          old = '''                val def = when {
-                    tier <= 1 -> 1 // 0.75x for Potato / Low-End'''
-          new = '''                val def = when {
-                    isHelioP65 -> 1 // 0.75x conservative P65/Mali-G52 test profile
-                    tier <= 1 -> 1 // 0.75x for Potato / Low-End'''
-          if old not in text:
-              raise SystemExit("Could not locate resolution defaults")
-          text = text.replace(old, new, 1)
+          pattern_resolution = r'(val def = when \\{\\r?\\n[ \\t]*)tier <= 1 -> 1 // 0.75x for Potato / Low-End'
+          text, n = re.subn(pattern_resolution, r'\\1isHelioP65 -> 1 // 0.75x conservative P65/Mali-G52 test profile\\n\\1tier <= 1 -> 1 // 0.75x for Potato / Low-End', text, count=1)
+          if n != 1:
+              raise SystemExit("Could not patch resolution default")
 
-          old = "                val def = if (tier <= 1) 0 else 1 // 0: 30 FPS (Potato), 1: 60 FPS (Mid-Range & Flagship)"
-          new = "                val def = if (isHelioP65 || tier <= 1) 0 else 1 // 30 FPS conservative P65/low-end default"
-          if old not in text:
-              raise SystemExit("Could not locate FPS default")
-          text = text.replace(old, new, 1)
+          pattern_fps = r'val def = if \\(tier <= 1\\) 0 else 1 // 0: 30 FPS \\(Potato\\), 1: 60 FPS \\(Mid-Range & Flagship\\)'
+          text, n = re.subn(pattern_fps, 'val def = if (isHelioP65 || tier <= 1) 0 else 1 // 30 FPS conservative P65/low-end default', text, count=1)
+          if n != 1:
+              raise SystemExit("Could not patch FPS default")
+
           settings.write_text(text)
 
           build = Path("source/app/build.gradle.kts")
