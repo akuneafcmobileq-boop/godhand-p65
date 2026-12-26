@@ -45,6 +45,14 @@ jobs:
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
+      - name: Restore pinned Oboe submodule
+        run: |
+          OBOE_DIR="source/app/src/main/cpp/thirdparty/oboe"
+          rm -rf "$OBOE_DIR"
+          git clone --filter=blob:none https://github.com/google/oboe.git "$OBOE_DIR"
+          git -C "$OBOE_DIR" checkout 4468344c8fdfdd7df068d5abefe2d8615fd6b431
+          test -f "$OBOE_DIR/CMakeLists.txt"
+
       - name: Build release APK
         working-directory: source
         run: |
