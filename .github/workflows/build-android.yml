@@ -53,6 +53,14 @@ jobs:
           git -C "$OBOE_DIR" checkout 4468344c8fdfdd7df068d5abefe2d8615fd6b431
           test -f "$OBOE_DIR/CMakeLists.txt"
 
+      - name: Restore pinned SIMDe headers
+        run: |
+          SIMDE_DIR="source/app/src/main/cpp/thirdparty/simde"
+          rm -rf "$SIMDE_DIR"
+          git clone --filter=blob:none https://github.com/simd-everywhere/simde.git "$SIMDE_DIR"
+          git -C "$SIMDE_DIR" checkout 587e10c1bffef68b7d8691f8d35f1dbb7bb2568c
+          test -f "$SIMDE_DIR/simde/x86/avx2.h"
+
       - name: Remove unnecessary Foojay toolchain resolver
         run: |
           python3 - <<'PY'
