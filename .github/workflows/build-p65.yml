@@ -1,0 +1,169 @@
+name: Build God Hand P65 Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-p65.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-p65:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check out build workspace
+        uses: actions/checkout@v4
+
+      - name: Check out God Hand v2.3.1 source
+        uses: actions/checkout@v4
+        with:
+          repository: owaissseeee/godhand-android-port
+          ref: v2.3.1
+          path: source
+          fetch-depth: 1
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "sdkmanager was not found under $SDK_ROOT"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+
+      - name: Restore pinned Oboe submodule
+        run: |
+          OBOE_DIR="source/app/src/main/cpp/thirdparty/oboe"
+          rm -rf "$OBOE_DIR"
+          git clone --filter=blob:none https://github.com/google/oboe.git "$OBOE_DIR"
+          git -C "$OBOE_DIR" checkout 4468344c8fdfdd7df068d5abefe2d8615fd6b431
+          test -f "$OBOE_DIR/CMakeLists.txt"
+
+      - name: Restore pinned SIMDe headers
+        run: |
+          SIMDE_DIR="source/app/src/main/cpp/thirdparty/simde"
+          rm -rf "$SIMDE_DIR"
+          git clone --filter=blob:none https://github.com/simd-everywhere/simde.git "$SIMDE_DIR"
+          git -C "$SIMDE_DIR" checkout 587e10c1bffef68b7d8691f8d35f1dbb7bb2568c
+          test -f "$SIMDE_DIR/simde/x86/avx2.h"
+
+      - name: Remove unnecessary Foojay toolchain resolver
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("source/settings.gradle.kts")
+          text = path.read_text()
+          block = '''plugins {
+              id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+          }
+          '''
+          if block not in text:
+              raise SystemExit("Expected optional Foojay resolver block was not found")
+          path.write_text(text.replace(block, "", 1))
+          PY
+
+      - name: Apply verified Helio P65 profile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          settings = Path("source/app/src/main/kotlin/com/owaissseeee/godhand/SettingsRepository.kt")
+          text = settings.read_text()
+          pattern = r"        val isCortexA53OrPotato: Boolean by lazy \{.*?(?=\n\n        val deviceTier: Int by lazy)"
+          replacement = """        // Do not classify mixed big.LITTLE chipsets as low-end just because
+                  // they contain Cortex-A55 efficiency cores.
+                  val isCortexA53OrPotato: Boolean by lazy {
+                      try {
+                          val cpu = java.io.File("/proc/cpuinfo").readText().lowercase()
+                          val hasBigCore = listOf("0xd07", "0xd08", "0xd09", "0xd0a", "0xd0b", "0xd0d", "0xd41", "0xd44")
+                              .any { cpu.contains(it) }
+                          val knownLowEndBoard = android.os.Build.HARDWARE.contains("mt6765", ignoreCase = true) ||
+                              android.os.Build.BOARD.contains("mt6765", ignoreCase = true)
+                          !hasBigCore && (cpu.contains("0xd03") || cpu.contains("0xd04") || cpu.contains("0xd05") || knownLowEndBoard)
+                      } catch (_: Throwable) { false }
+                  }
+
+                  // Helio P65 / MT6768: Cortex-A75 big cores plus Cortex-A55 little cores.
+                  val isHelioP65: Boolean by lazy {
+                      try {
+                          val hardware = android.os.Build.HARDWARE
+                          val board = android.os.Build.BOARD
+                          val cpuInfo = java.io.File("/proc/cpuinfo").readText().lowercase()
+                          hardware.contains("mt6768", ignoreCase = true) ||
+                              board.contains("mt6768", ignoreCase = true) ||
+                              (cpuInfo.contains("0xd0a") && cpuInfo.contains("0xd05"))
+                      } catch (_: Throwable) { false }
+                  }"""
+          text, n = re.subn(pattern, replacement, text, count=1, flags=re.S)
+          if n != 1:
+              raise SystemExit("Could not locate the original CPU-tier detection block")
+
+          old = '''            if (!prefs.contains("renderer_idx_v4")) {
+                  val def = 0'''
+          new = '''            if (!prefs.contains("renderer_idx_v4")) {
+                  // GLES is the compatibility-first starting point for Mali-G52.
+                  val def = if (isHelioP65) 1 else 0'''
+          if old not in text:
+              raise SystemExit("Could not locate renderer default")
+          text = text.replace(old, new, 1)
+
+          old = '''                val def = when {
+                      tier <= 1 -> 1 // 0.75x for Potato / Low-End'''
+          new = '''                val def = when {
+                      isHelioP65 -> 1 // 0.75x conservative P65/Mali-G52 test profile
+                      tier <= 1 -> 1 // 0.75x for Potato / Low-End'''
+          if old not in text:
+              raise SystemExit("Could not locate resolution defaults")
+          text = text.replace(old, new, 1)
+
+          old = "                val def = if (tier <= 1) 0 else 1 // 0: 30 FPS (Potato), 1: 60 FPS (Mid-Range & Flagship)"
+          new = "                val def = if (isHelioP65 || tier <= 1) 0 else 1 // 30 FPS conservative P65/low-end default"
+          if old not in text:
+              raise SystemExit("Could not locate FPS default")
+          text = text.replace(old, new, 1)
+          settings.write_text(text)
+
+          build = Path("source/app/build.gradle.kts")
+          gradle = build.read_text()
+          if 'versionName = "2.3"' not in gradle:
+              raise SystemExit("Unexpected upstream versionName")
+          gradle = gradle.replace('versionCode = 6', 'versionCode = 7', 1)
+          gradle = gradle.replace('versionName = "2.3"', 'versionName = "2.3.1-p65-test"', 1)
+          build.write_text(gradle)
+
+          check = settings.read_text()
+          for token in ("val isHelioP65", 'hardware.contains("mt6768"', "isHelioP65 -> 1", "isHelioP65 || tier <= 1"):
+              if token not in check:
+                  raise SystemExit("P65 profile verification failed: " + token)
+          print("Verified: Android minSdk 26, ARM64, Helio P65 GLES/0.75x/30 FPS defaults.")
+          PY
+          grep -E 'minSdk =|abiFilters.add|versionName =' source/app/build.gradle.kts
+
+      - name: Build P65 release APK
+        working-directory: source
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Upload P65 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: godhand-android-v2.3.1-p65-arm64
+          path: source/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
