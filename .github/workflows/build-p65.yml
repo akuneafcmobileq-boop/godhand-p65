@@ -147,6 +147,24 @@ jobs:
           grep -E 'minSdk =|abiFilters.add|versionName =' source/app/build.gradle.kts
 
 
+      - name: Enable GS queue wait diagnostics
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("source/app/src/main/cpp/jni_bridge.cpp")
+          text = path.read_text()
+          old = '''JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* /*reserved*/) {
+              startStdoutStderrRedirect();'''
+          new = '''JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* /*reserved*/) {
+              // Diagnostic build: report GS producer/worker queue waits to Android logcat.
+              setenv("PS2X_GS_WAIT_STATS", "1", 1);
+              startStdoutStderrRedirect();'''
+          if old not in text:
+              raise SystemExit("Could not find JNI_OnLoad insertion point")
+          path.write_text(text.replace(old, new, 1))
+          print("Enabled PS2X_GS_WAIT_STATS in native startup")
+          PY
+
       - name: Apply Ngawi God Hand branding
         run: |
           set -e
