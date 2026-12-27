@@ -114,12 +114,12 @@ jobs:
               raise SystemExit("Could not locate the original CPU-tier detection block")
 
           pattern_renderer = r'(if \(!prefs.contains\("renderer_idx_v4"\)\) \{\r?\n[ \t]*)val def = 0'
-          text, n = re.subn(pattern_renderer, r'\1val def = if (isHelioP65) 1 else 0', text, count=1)
+          text, n = re.subn(pattern_renderer, r'\1val def = 0', text, count=1)
           if n != 1:
               raise SystemExit("Could not patch renderer default")
 
           pattern_resolution = r'(val def = when \{\r?\n[ \t]*)tier <= 1 -> 1 // 0.75x for Potato / Low-End'
-          text, n = re.subn(pattern_resolution, lambda m: m.group(1) + 'isHelioP65 -> 1 // 0.75x conservative P65/Mali-G52 test profile\\n' + m.group(1) + 'tier <= 1 -> 1 // 0.75x for Potato / Low-End', text, count=1)
+          text, n = re.subn(pattern_resolution, lambda m: m.group(1) + 'isHelioP65 -> 2 // 1.0x native-resolution Vulkan experiment\\n' + m.group(1) + 'tier <= 1 -> 1 // 0.75x for Potato / Low-End', text, count=1)
           if n != 1:
               raise SystemExit("Could not patch resolution default")
 
@@ -139,10 +139,10 @@ jobs:
           build.write_text(gradle)
 
           check = settings.read_text()
-          for token in ("val isHelioP65", 'hardware.contains("mt6768"', "isHelioP65 -> 1", "isHelioP65 || tier <= 1"):
+          for token in ("val isHelioP65", 'hardware.contains("mt6768"', "isHelioP65 -> 2", "isHelioP65 || tier <= 1"):
               if token not in check:
                   raise SystemExit("P65 profile verification failed: " + token)
-          print("Verified: Android minSdk 26, ARM64, Helio P65 GLES/0.75x/30 FPS defaults.")
+          print("Verified: Android minSdk 26, ARM64, Helio P65 Vulkan/1.0x/30 FPS experimental defaults.")
           PY
           grep -E 'minSdk =|abiFilters.add|versionName =' source/app/build.gradle.kts
 
