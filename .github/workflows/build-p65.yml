@@ -165,6 +165,69 @@ jobs:
           print("Enabled PS2X_GS_WAIT_STATS in native startup")
           PY
 
+      - name: Add GS slow-operation diagnostics
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("source/app/src/main/cpp/runtime/ps2xRuntime/src/lib/gs/gs_threaded_backend.cpp")
+          text = path.read_text()
+
+          old = """            godhand_perf_add_rawgif_ns(static_cast<uint64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(gifEnd - gifStart).count()));"""
+          new = """            const uint64_t gifNs = static_cast<uint64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(gifEnd - gifStart).count());
+            godhand_perf_add_rawgif_ns(gifNs);
+            if (gifNs >= 25000000ull)
+                std::fprintf(stderr, "[gs-op] RawGif slow %.1f ms bytes=%u\\n",
+                             static_cast<double>(gifNs) / 1e6, length);"""
+          if text.count(old) != 1:
+              raise SystemExit("RawGif timing insertion point mismatch")
+          text = text.replace(old, new, 1)
+
+          old = """            godhand_perf_add_nativedraw_ns(static_cast<uint64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(nativeEnd - nativeStart).count()));
+            break;
+        }
+        case Op::NativeDrawEnd:"""
+          new = """            const uint64_t nativeNs = static_cast<uint64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(nativeEnd - nativeStart).count());
+            godhand_perf_add_nativedraw_ns(nativeNs);
+            if (nativeNs >= 25000000ull)
+                std::fprintf(stderr, "[gs-op] NativeDrawBegin slow %.1f ms program=%u vertices=%u\\n",
+                             static_cast<double>(nativeNs) / 1e6, draw.program, draw.count);
+            break;
+        }
+        case Op::NativeDrawEnd:"""
+          if text.count(old) != 1:
+              raise SystemExit("NativeDrawBegin timing insertion point mismatch")
+          text = text.replace(old, new, 1)
+
+          old = """            godhand_perf_add_nativedraw_ns(static_cast<uint64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(nativeEnd - nativeStart).count()));
+            break;
+        }
+        }
+    }
+}"""
+          new = """            const uint64_t nativeNs = static_cast<uint64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(nativeEnd - nativeStart).count());
+            godhand_perf_add_nativedraw_ns(nativeNs);
+            if (nativeNs >= 25000000ull)
+                std::fprintf(stderr, "[gs-op] NativeDrawEnd slow %.1f ms\\n",
+                             static_cast<double>(nativeNs) / 1e6);
+            break;
+        }
+        }
+    }
+}"""
+          if text.count(old) != 1:
+              raise SystemExit("NativeDrawEnd timing insertion point mismatch")
+          text = text.replace(old, new, 1)
+
+          path.write_text(text)
+          print("Added >25 ms GS operation diagnostics for RawGif and NativeDraw.")
+          PY
+
       - name: Apply Ngawi God Hand branding
         run: |
           set -e
