@@ -1,4 +1,4 @@
-name: Build God Hand P65 Android APK
+name: Build Ngawi God Hand P65 Android APK
 
 on:
   workflow_dispatch:
@@ -145,6 +145,30 @@ jobs:
           print("Verified: Android minSdk 26, ARM64, Helio P65 Vulkan/1.0x/30 FPS experimental defaults.")
           PY
           grep -E 'minSdk =|abiFilters.add|versionName =' source/app/build.gradle.kts
+
+
+      - name: Apply Ngawi God Hand branding
+        run: |
+          set -e
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-mdpi/ic_launcher.webp
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-hdpi/ic_launcher.webp
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-xhdpi/ic_launcher.webp
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-xxhdpi/ic_launcher.webp
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-mdpi/ic_launcher_round.webp
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-hdpi/ic_launcher_round.webp
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-xhdpi/ic_launcher_round.webp
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.webp
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.webp
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.webp
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.webp
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.webp
+          cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.webp
+          sed -i 's/android:label="GodHandAndroid"/android:label="Ngawi God Hand"/' source/app/src/main/AndroidManifest.xml
+          sed -i 's/<string name="app_name">GodHandAndroid<\\/string>/<string name="app_name">Ngawi God Hand<\\/string>/' source/app/src/main/res/values/strings.xml
+          grep -q 'android:label="Ngawi God Hand"' source/app/src/main/AndroidManifest.xml
+          grep -q 'Ngawi God Hand' source/app/src/main/res/values/strings.xml
 
       - name: Build P65 release APK
         working-directory: source
