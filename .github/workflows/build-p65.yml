@@ -165,10 +165,22 @@ jobs:
           cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.webp
           cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.webp
           cp branding/ngawi-god-hand.webp source/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.webp
-          sed -i 's/android:label="GodHandAndroid"/android:label="Ngawi God Hand"/' source/app/src/main/AndroidManifest.xml
-          sed -i 's/<string name="app_name">GodHandAndroid<\\/string>/<string name="app_name">Ngawi God Hand<\\/string>/' source/app/src/main/res/values/strings.xml
-          grep -q 'android:label="Ngawi God Hand"' source/app/src/main/AndroidManifest.xml
-          grep -q 'Ngawi God Hand' source/app/src/main/res/values/strings.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("source/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text()
+          if 'android:label="GodHandAndroid"' not in text:
+              raise SystemExit("Original app label was not found")
+          manifest.write_text(text.replace('android:label="GodHandAndroid"', 'android:label="Ngawi God Hand"', 1))
+          strings = Path("source/app/src/main/res/values/strings.xml")
+          text = strings.read_text()
+          if '<string name="app_name">GodHandAndroid</string>' not in text:
+              raise SystemExit("Original app_name string was not found")
+          strings.write_text(text.replace('<string name="app_name">GodHandAndroid</string>', '<string name="app_name">Ngawi God Hand</string>', 1))
+          assert 'Ngawi God Hand' in manifest.read_text()
+          assert 'Ngawi God Hand' in strings.read_text()
+          print("Branding label verified")
+          PY
 
       - name: Build P65 release APK
         working-directory: source
